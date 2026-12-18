@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice Assistant</title>
+    <meta name="theme-color" content="#05080f" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="app" id="app" data-state="idle">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span id="brand-name">Kiri</span>
+        </div>
+        <div class="topbar-actions">
+          <span class="conn" id="conn" data-status="connecting">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="conn-label">Connecting…</span>
+          </span>
+          <button class="icon-btn" id="new-chat" type="button" title="New conversation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span class="sr-only">New conversation</span>
+          </button>
+          <button class="icon-btn" id="open-settings" type="button" title="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="sr-only">Settings</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="banner" id="key-banner" hidden>
+        <span id="key-banner-text">Add your API keys to get started.</span>
+        <button type="button" class="btn small" id="banner-open">Open settings</button>
+        <button type="button" class="icon-btn small" id="banner-dismiss" aria-label="Dismiss">×</button>
+      </div>
+
+      <main class="main">
+        <section class="stage" aria-label="Assistant">
+          <div class="orb-wrap">
+            <div class="orb" id="orb" aria-hidden="true">
+              <div class="orb-ring r1"></div>
+              <div class="orb-ring r2"></div>
+              <div class="orb-core"></div>
+            </div>
+          </div>
+          <p class="state-label" id="state-label" aria-live="polite">Press Start and talk</p>
+          <p class="live" id="live"></p>
+
+          <div class="controls">
+            <button class="btn primary" id="start" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+              <span id="start-label">Start</span>
+            </button>
+            <button class="btn" id="ptt" type="button" hidden>Hold to talk</button>
+            <button class="btn" id="interrupt" type="button" disabled title="Stop the reply (Esc)">Stop reply</button>
+          </div>
+          <p class="hint" id="hint">Esc stops the reply · or type below</p>
+        </section>
+
+        <section class="chat" aria-label="Conversation">
+          <div class="jobs" id="jobs" aria-label="Jobs" hidden></div>
+          <div class="log" id="log" role="log" aria-live="polite">
+            <div class="empty" id="empty">
+              <p class="empty-title">Talk to me</p>
+              <p>Press <strong>Start</strong> and just speak, in Khmer or English. Talk over me or press <kbd>Esc</kbd> to interrupt.</p>
+              <p id="empty-wake" hidden></p>
+              <p id="empty-skills" hidden></p>
+            </div>
+          </div>
+          <form class="composer" id="composer" autocomplete="off">
+            <input id="message" type="text" maxlength="4000" placeholder="Type a message…" aria-label="Message" />
+            <button class="btn" type="submit">Send</button>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="drawer" id="settings" aria-labelledby="settings-title">
+      <div class="drawer-inner">
+        <header class="drawer-head">
+          <h2 id="settings-title">Settings</h2>
+          <button class="icon-btn" id="close-settings" type="button" aria-label="Close settings">×</button>
+        </header>
+
+        <p class="welcome" id="welcome" hidden>
+          Welcome! This assistant listens and speaks with <strong>KiriTTS</strong> and thinks with
+          <strong>Claude</strong>. Paste your two API keys below to begin.
+        </p>
+
+        <fieldset>
+          <legend>API keys</legend>
+          <div class="field">
+            <label for="kiri-key">KiriTTS API key</label>
+            <div class="inline">
+              <input type="password" id="kiri-key" autocomplete="off" spellcheck="false" />
+              <button type="button" class="btn small" data-reveal="kiri-key">Show</button>
+            </div>
+            <small id="kiri-key-hint">For listening and speaking. Get one at
+              <a href="https://kiritts.com/dashboard/api" target="_blank" rel="noopener noreferrer">kiritts.com/dashboard/api</a>.</small>
+          </div>
+          <div class="field">
+            <label for="claude-key">Anthropic API key (Claude)</label>
+            <div class="inline">
+              <input type="password" id="claude-key" autocomplete="off" spellcheck="false" />
+              <button type="button" class="btn small" data-reveal="claude-key">Show</button>
+            </div>
+            <small id="claude-key-hint">For thinking. Create one in the
+              <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>.</small>
+          </div>
+          <label class="check"><input type="checkbox" id="remember-keys" /> <span>Remember keys on this device</span></label>
+          <div class="inline">
+            <button type="button" class="btn small" id="test-keys">Test keys</button>
+            <div class="result" id="key-result" aria-live="polite"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Voice</legend>
+          <div class="field">
+            <label for="voice">Voice</label>
+            <div class="inline">
+              <select id="voice"></select>
+              <button type="button" class="btn small" id="preview-voice">Play sample</button>
+            </div>
+            <small id="voice-hint"></small>
+          </div>
+          <div class="field">
+            <label for="speed">Speed <output id="speed-out" for="speed">1.00×</output></label>
+            <input type="range" id="speed" min="0.7" max="1.2" step="0.05" />
+          </div>
+          <div class="field">
+            <label for="style">Speaking style</label>
+            <input type="text" id="style" maxlength="100" placeholder="e.g. warm and calm" />
+            <small id="style-hint">Optional, up to 100 characters.</small>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Listening</legend>
+          <div class="field">
+            <label for="language">Language you speak</label>
+            <select id="language">
+              <option value="km-KH,en-US">Khmer + English</option>
+              <option value="km-KH">Khmer</option>
+              <option value="en-US">English</option>
+              <option value="auto">Detect automatically</option>
+              <option value="zh-CN">Chinese (Mandarin)</option>
+              <option value="vi-VN">Vietnamese</option>
+              <option value="th-TH">Thai</option>
+            </select>
+          </div>
+          <div class="field">
+            <span class="label" id="mode-label">Talk mode</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="mode-label">
+              <label><input type="radio" name="inputMode" value="handsfree" /> Hands-free</label>
+              <label><input type="radio" name="inputMode" value="ptt" /> Push-to-talk</label>
+            </div>
+            <small>Push-to-talk: hold Space (or the button) while you speak.</small>
+          </div>
+          <label class="check"><input type="checkbox" id="barge-in" /> <span>Let me interrupt by talking over it</span></label>
+          <small class="indent">Turn this off if it keeps hearing itself through loud speakers. Headphones work best.</small>
+          <div class="field">
+            <label for="activation">Responds</label>
+            <select id="activation">
+              <option value="wake">After a wake phrase</option>
+              <option value="always">Whenever I speak</option>
+            </select>
+          </div>
+          <div class="field" id="wake-field">
+            <label for="wake-phrases">Wake phrases</label>
+            <input type="text" id="wake-phrases" maxlength="400" placeholder="Hey Kiri, Kiri talk, Let's start" />
+            <small id="wake-hint"></small>
+            <small>While it waits, your microphone still goes to KiriTTS, which is how it hears the phrase.</small>
+          </div>
+          <div class="field">
+            <label for="mic-device">Microphone</label>
+            <select id="mic-device"><option value="">Default microphone</option></select>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Assistant</legend>
+          <div class="field">
+            <label for="assistant-name">Name</label>
+            <input type="text" id="assistant-name" maxlength="40" />
+          </div>
+          <div class="field">
+            <label for="persona">Custom instructions</label>
+            <textarea id="persona" rows="6" maxlength="20000" placeholder="e.g. Call me Dara. I live in Phnom Penh. Keep answers short."></textarea>
+            <small id="persona-count"></small>
+          </div>
+          <div class="field">
+            <label for="vocabulary">Words to recognize</label>
+            <input type="text" id="vocabulary" placeholder="Names, places, jargon, comma separated" />
+          </div>
+          <div class="field">
+            <label for="model">Claude model</label>
+            <select id="model"></select>
+            <small>Applies from your next message, in the same conversation. In a long conversation, the first reply after a change takes longer and costs more.</small>
+          </div>
+          <div class="field">
+            <label for="effort">Thinking</label>
+            <select id="effort">
+              <option value="high">Deep · the best answers</option>
+              <option value="medium">Balanced · quicker, a little less thorough</option>
+              <option value="low">Quick · answers at once, noticeably shallower</option>
+            </select>
+            <small>How hard Claude thinks before it answers, whichever model you use. Applies from your next message. In a long conversation, the first reply after a change costs more.</small>
+          </div>
+          <label class="check"><input type="checkbox" id="web-search" /> <span>Allow web search (news, weather, prices)</span></label>
+          <small>A new name or new instructions apply from your next message. Web search applies from the next new conversation (+ button).</small>
+          <small>You can also change the voice or the model by asking: “change your voice to Bora”, “switch to Sonnet”.</small>
+          <small>Two more things to ask for: “start a new chat”, and “stop answering me” (a wake phrase calls it back).</small>
+        </fieldset>
+
+        <fieldset id="skills-settings" hidden>
+          <legend>Skills</legend>
+          <small>What a skill makes, such as a short video, is made by Claude Code on this computer. A service that a skill works with, such as KiriTTS for the narration, is signed in to inside Claude Code: the KiriTTS key above is not used for it.</small>
+          <div class="services" id="services"></div>
+          <small>Sign in opens the service's page in your browser. Approve there, and this shows Signed in.</small>
+        </fieldset>
+
+        <fieldset id="memory-settings">
+          <legend>Memory</legend>
+          <label class="check"><input type="checkbox" id="memory" /> <span>Remember our conversation</span></label>
+          <small class="indent">Saved on this computer, so it carries on after you close the app.</small>
+          <div class="field">
+            <label for="recap-at">Recap the older part when it reaches</label>
+            <select id="recap-at">
+              <option value="200000">200,000 tokens (cheaper, faster)</option>
+              <option value="500000">500,000 tokens</option>
+              <option value="900000">900,000 tokens (near Claude's 1M limit)</option>
+            </select>
+            <small>Every reply re-reads the whole conversation, so a longer one costs more and starts slower.</small>
+            <small id="memory-usage" hidden></small>
+          </div>
+          <div class="field">
+            <label for="notes">Notes about you</label>
+            <textarea id="notes" rows="5" maxlength="8000" placeholder="Empty so far. Notes are written when you start a new conversation (+ button)."></textarea>
+            <small id="notes-hint" aria-live="polite"></small>
+          </div>
+          <button type="button" class="btn small danger" id="forget">Forget everything</button>
+        </fieldset>
+
+        <p class="fine">
+          Keys go only to this app's own server on your computer, which uses them to call KiriTTS and
+          Claude. They are never logged or saved there. With memory on, the conversation and the
+          notes are saved in the app's <code>data</code> folder on this computer.
+        </p>
+      </div>
+    </dialog>
+
+    <div class="toasts" id="toasts"></div>
+    <template id="file-template">
+      <a class="file">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+        <span class="file-info"><span class="file-name"></span><span class="file-meta"></span></span>
+        <span class="file-action">Download</span>
+      </a>
+    </template>
+  </body>
+</html>

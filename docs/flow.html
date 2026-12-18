@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S2S voice assistant flow</title>
+<meta name="claude:search" content="An interactive flow diagram of a speech-to-speech voice assistant. Microphone audio goes through a local Node server to KiriTTS speech recognition, Claude writes the reply, and KiriTTS speaks it back sentence by sentence. It waits for a wake phrase such as Hey Kiri, remembers the conversation, makes files to download, changes its voice or its Claude model when asked, and has Claude Code make a short video in the background. Step through each of these, from waking it to a finished video, on a dark, animated architecture diagram.">
+<style>
+:root{color-scheme:dark;--bg:#05080f;--stage:#08101d;--fig:#070d18;--panel:#0c1322;--line:rgba(120,180,255,.16);--line2:rgba(120,180,255,.3);--ink:#e6eefb;--soft:#c3cee2;--muted:#8b9bb7;--you:#22d3ee;--ai:#a78bfa;--ctl:#e6eefb;--stop:#f87171;--edge:rgba(139,155,183,.42)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI","Khmer UI","Noto Sans Khmer","Leelawadee UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 14px;letter-spacing:-.015em}
+h2{font-size:clamp(24px,3.2vw,34px);line-height:1.1;margin:0 0 10px;letter-spacing:-.01em}
+h3,p{margin:0}
+.lede{max-width:68ch;color:var(--soft);font-size:17px}
+.note{color:var(--muted);font-size:14px;margin-top:16px}
+code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.86em;background:rgba(120,180,255,.09);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+header.band{padding-bottom:20px}
+section{border-top:1px solid var(--line)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+
+.stage{background:var(--stage);--c:var(--you);padding-top:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:transparent;font-size:15px}
+.chips button:hover{border-color:var(--muted)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.readout{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px 0;margin-bottom:14px;overflow:hidden}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:14px;color:var(--muted)}
+.phase{display:inline-flex;align-items:center;gap:7px;color:var(--c);font-weight:600}
+.phase::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.readout h3{font-size:clamp(19px,2.3vw,23px);line-height:1.2;margin:8px 0 6px}
+#sdetail{color:var(--soft);max-width:78ch;min-height:3.1em}
+.transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 10px}
+.transport .t{min-height:44px;min-width:64px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--stage);font-size:15px}
+.transport .t:hover{border-color:var(--muted)}
+.dots{display:flex;flex-wrap:wrap}
+.dots button{width:26px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}
+.dots button::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--line2)}
+.dots button[aria-current=step]::after{width:11px;height:11px;background:var(--c)}
+.bar{height:3px;margin:0 -18px;background:var(--line)}
+.bar i{display:block;height:100%;background:var(--c);transform-origin:left;transform:scaleX(0)}
+
+figure{margin:0}
+.diagram{background:var(--fig);border:1px solid var(--line);border-radius:16px;padding:12px}
+#flow{display:block;width:100%;height:auto}
+figcaption{color:var(--muted);font-size:14px;margin:10px 2px 0}
+.lane rect{fill:rgba(120,180,255,.035);stroke:var(--line)}
+.lane text{fill:var(--muted);font-size:12.5px;text-anchor:middle}
+.edge path{fill:none;stroke:var(--edge);stroke-width:1.4}
+.edge polygon{fill:var(--edge)}
+.edge.on path{stroke:var(--c);stroke-width:2.4}
+.edge.on polygon{fill:var(--c)}
+.node rect{fill:var(--panel);stroke:var(--line2)}
+.node text{fill:var(--ink);font-size:13px;font-weight:600;text-anchor:middle}
+.node text.sub{fill:var(--muted);font-size:12px;font-weight:400}
+.node.local rect{stroke-dasharray:6 4}
+.narrow .node text{font-size:12px}
+.node.on rect{stroke:var(--c);stroke-width:2;fill:color-mix(in srgb,var(--c) 15%,var(--panel))}
+.tag rect{fill:var(--fig);stroke:var(--c)}
+.tag text{fill:var(--c);font-size:12px;font-weight:600;text-anchor:middle}
+.node rect,.edge path,.edge polygon{transition:stroke .3s,fill .3s,stroke-width .3s}
+
+.tl{display:grid;gap:10px;margin-top:26px}
+.row{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:16px;align-items:center}
+.lab{color:var(--soft);font-size:15px}
+.track{position:relative;height:24px;border-radius:6px;background:rgba(120,180,255,.06)}
+.track i{position:absolute;top:0;bottom:0;border-radius:6px}
+.track i.you{background:var(--you)}
+.track i.ai{background:var(--ai)}
+.track i.faint{opacity:.45}
+.track b{position:absolute;top:-6px;bottom:-6px;border-left:1px dashed rgba(230,238,251,.5)}
+.track.marks{background:none;height:22px}
+.marks span{position:absolute;bottom:0;padding-left:7px;border-left:1px dashed rgba(230,238,251,.5);font-size:13px;white-space:nowrap}
+
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:28px 40px;margin-top:28px}
+.check b{display:block;font-size:clamp(34px,4.4vw,46px);line-height:1;color:var(--you);margin-bottom:12px;letter-spacing:-.02em}
+.check h3{font-size:18px;margin-bottom:6px}
+.check p{color:var(--soft)}
+
+.wire{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px 48px;margin-top:26px}
+.wire h3{font-size:18px;margin-bottom:12px;display:flex;align-items:center;gap:9px}
+.wire h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.wire dl{margin:0;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:10px 18px}
+.wire dt{color:var(--muted);font-size:15px}
+.wire dt code{color:var(--ink)}
+.wire dd{margin:0;color:var(--soft)}
+
+.keys{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;position:relative}
+.keys::before{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line2)}
+.keys li{position:relative;padding-top:28px}
+.keys li::before{content:"";position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--you);box-shadow:0 0 0 5px var(--bg)}
+.keys h3{font-size:18px;margin-bottom:6px}
+.keys p{color:var(--soft)}
+.foot{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+
+@media(max-width:760px){
+  .keys{grid-template-columns:minmax(0,1fr);gap:22px}
+  .keys::before{top:0;bottom:0;left:5px;right:auto;width:2px;height:auto}
+  .keys li{padding:0 0 0 30px}
+  .keys li::before{top:6px}
+}
+@media(max-width:600px){
+  .row{grid-template-columns:minmax(0,1fr);gap:4px}
+  .row>span:empty{display:none}
+  .wire dl{grid-template-columns:minmax(0,1fr);gap:2px}
+  .wire dd{margin-bottom:10px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>How the voice assistant works</h1>
+    <p class="lede">You talk, KiriTTS turns it into text, Claude writes a reply, and KiriTTS speaks it back one sentence at a time. A small Node server on your computer sits in the middle and decides when to listen, answer or stop. It waits for a wake phrase such as “Hey Kiri”, and it saves the conversation so you can carry on later. It can also make a file for you, such as a Word document, and hand it over with a Download button. And you can ask it to change its voice, to switch to another Claude model, to start a new chat, or to stop answering until you call it again. With a skill, it can also have a short video made on this computer by Claude Code, and tell you when it’s ready.</p>
+  </div>
+</header>
+
+<section class="band stage" id="stage">
+  <div class="wrap">
+    <div class="chips" id="chips" role="group" aria-label="Scenarios"></div>
+    <div class="readout" id="readout" aria-live="off">
+      <div class="meta"><span class="phase" id="phase">Listening</span><span id="count">Step 1 of 6</span></div>
+      <h3 id="stitle">The microphone is on, but it stays quiet</h3>
+      <p id="sdetail">With Responds set to After a wake phrase (the default), your voice still streams to KiriTTS, because that’s what recognizes the phrase. The orb is grey and reads Say “Hey Kiri” to start.</p>
+      <div class="transport">
+        <button class="t" id="prev" type="button" aria-label="Previous step">Back</button>
+        <button class="t" id="play" type="button">Pause</button>
+        <button class="t" id="next" type="button" aria-label="Next step">Next</button>
+        <div class="dots" id="dots" role="group" aria-label="Steps"></div>
+      </div>
+      <div class="bar"><i id="bar"></i></div>
+    </div>
+    <figure class="diagram">
+      <div id="svgwrap"><svg id="flow" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flow diagram. In the browser: microphone, chat screen and speaker. In the local Node server: listening bridge, voice session, conversation, sentence splitter and speech pump. Outside the app: KiriTTS listening, the Claude API and KiriTTS speech in the cloud, and Claude Code on this computer. Your audio goes through the server to KiriTTS, the transcript goes to Claude, and Claude's reply is split into sentences, spoken by KiriTTS and played on the speaker. For a skill, the voice session starts Claude Code and follows what it reports."></svg></div>
+      <figcaption>Cyan is your voice and words, violet is the assistant’s reply, white is a control message and red means stop. On wider screens each box also names the file behind it. The right-hand column is everything outside the app: three cloud APIs, and Claude Code (the dashed box), which is a program on this computer.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="timing">
+  <div class="wrap">
+    <h2>It starts speaking before Claude has finished</h2>
+    <p class="lede">Each sentence goes to KiriTTS as soon as it’s complete. The next request starts as soon as the previous audio has arrived, usually while that audio is still playing, so you hear the reply long before it’s fully written.</p>
+    <div class="tl" role="img" aria-label="Timeline: you speak; after 700 milliseconds of silence Claude starts writing; KiriTTS makes audio one request at a time while Claude is still writing; you start hearing the reply about halfway through Claude's writing, and hear the rest without gaps.">
+      <div class="row"><span></span><div class="track marks"><span style="left:37%">First words</span><span style="left:70%">Reply written</span></div></div>
+      <div class="row"><span class="lab">You speak</span><div class="track"><i class="you" style="left:0;width:22%"></i><b style="left:37%"></b><b style="left:70%"></b></div></div>
+      <div class="row"><span class="lab">700 ms of silence</span><div class="track"><i class="you faint" style="left:22%;width:7%"></i><b style="left:37%"></b><b style="left:70%"></b></div></div>
+      <div class="row"><span class="lab">Claude writes the reply</span><div class="track"><i class="ai" style="left:29%;width:41%"></i><b style="left:37%"></b><b style="left:70%"></b></div></div>
+      <div class="row"><span class="lab">KiriTTS makes the audio</span><div class="track"><i class="ai faint" style="left:35%;width:6%"></i><i class="ai faint" style="left:41.5%;width:8.5%"></i><i class="ai faint" style="left:50.5%;width:10.5%"></i><i class="ai faint" style="left:61.5%;width:11.5%"></i><b style="left:37%"></b><b style="left:70%"></b></div></div>
+      <div class="row"><span class="lab">You hear the reply</span><div class="track"><i class="ai" style="left:37%;width:59%"></i><b style="left:37%"></b><b style="left:70%"></b></div></div>
+    </div>
+    <p class="note">Illustrative timing, not measured.</p>
+  </div>
+</section>
+
+<section class="band" id="ignores">
+  <div class="wrap">
+    <h2>What it ignores</h2>
+    <p class="lede">Four checks stop it from answering sounds you didn’t mean for it.</p>
+    <div class="checks">
+      <div class="check"><b>70%</b><h3>Its own voice</h3><p>If the words heard share 70% of their letter pairs with what the reply has said or is about to say, they’re dropped as echo. The check keeps running for 4 seconds after it stops talking, and is skipped in push-to-talk.</p></div>
+      <div class="check"><b>5 letters</b><h3>Short sounds while it talks</h3><p>While it’s speaking, anything shorter, like “ok” or “mm”, neither cuts it off nor becomes a new question.</p></div>
+      <div class="check"><b>30 s</b><h3>Talk without a wake phrase</h3><p>With Responds set to After a wake phrase (the default), a sentence must begin with “Hey Kiri”, “Kiri talk” or “Let’s start”, unless it’s replying or the last exchange ended less than 30 seconds ago. Once you’ve told it to stop answering, that holds in every mode, with no exceptions, until a sentence does begin with one.</p></div>
+      <div class="check"><b>300 ms</b><h3>Accidental taps</h3><p>In push-to-talk, a press shorter than this is thrown away instead of being transcribed.</p></div>
+    </div>
+    <p class="note">With Let me interrupt by talking over it switched off, microphone audio isn’t even sent while it replies.</p>
+  </div>
+</section>
+
+<section class="band" id="memory">
+  <div class="wrap">
+    <h2>What it remembers</h2>
+    <p class="lede">The conversation, a few notes about you and the files it made are kept in the app’s <code>data</code> folder on your computer. Claude’s own API writes the recap, so no extra memory library is involved.</p>
+    <div class="checks">
+      <div class="check"><b>Every turn</b><h3>The conversation is saved</h3><p>After each turn it’s written to <code>data/conversation.json</code> exactly as it’s sent to Claude. Reload, restart or come back tomorrow, and it carries on.</p></div>
+      <div class="check"><b>900,000</b><h3>Tokens before a recap</h3><p>Claude holds 1,000,000. At the recap size you choose (200,000, 500,000 or 900,000), Claude replaces the older part with its own recap and keeps going.</p></div>
+      <div class="check"><b>+</b><h3>Notes for next time</h3><p>Starting a new conversation first turns the old one into a few notes about you. They live in <code>data/notes.md</code> and every new conversation starts with them. You can edit them in Settings.</p></div>
+      <div class="check"><b>1 window</b><h3>Holds the conversation</h3><p>The window you used last. An older one says so and stops listening, and using it again brings the conversation back.</p></div>
+    </div>
+    <p class="note">A longer conversation costs more, because every reply re-reads all of it. With Claude Opus 5.5 at December 2026 prices, 900,000 tokens is about $0.18 per reply while you keep talking, and about $7.20 for the first reply after more than an hour of silence. Forget everything, in Settings, deletes the conversation, the notes and the files it made.</p>
+  </div>
+</section>
+
+<section class="band" id="ask">
+  <div class="wrap">
+    <h2>What you can change by asking</h2>
+    <p class="lede">Two settings can be changed out loud, in any conversation: the voice it speaks with, and the Claude model that writes its replies. Both can also be picked in Settings, and the page keeps the choice. Two more things can be asked for the same way: a new chat, and quiet.</p>
+    <div class="checks">
+      <div class="check"><b>Voice</b><h3>Any voice in your KiriTTS account</h3><p>“Change your voice to Bora.” The built-in voices and the ones you cloned. The next sentence is already in the new voice. A name that doesn’t exist changes nothing, and it tells you which voices there are.</p></div>
+      <div class="check"><b>Model</b><h3>Opus, Sonnet, Haiku or Fable</h3><p>“Switch to Sonnet.” Claude Opus 5.5 is the default. Sonnet 5.5 is faster and cheaper, Haiku 5.5 is the fastest and cheapest, and Fable 5.2 is the most capable and costs the most.</p></div>
+      <div class="check"><b>Same chat</b><h3>The conversation moves over</h3><p>The new model gets the same conversation and writes the rest of the reply. It reads all of it afresh, so in a long conversation its first reply is slower and costs more.</p></div>
+      <div class="check"><b>No change</b><h3>If the new model can’t be used</h3><p>It counts only once the new model starts to answer. If your key can’t use that model, the conversation carries on with the one it had, and you’re told why.</p></div>
+      <div class="check"><b>New chat</b><h3>Clears the conversation</h3><p>“Start a new chat.” It says so in one sentence. When it has finished speaking, the conversation is cleared and a new one begins, as with the + button. The notes about you are kept.</p></div>
+      <div class="check"><b>Quiet</b><h3>Until you call it again</h3><p>“Stop answering me.” From then on it takes nothing it hears, in every way of listening, until a sentence begins with a wake phrase. What you type is still answered, and the microphone stays on.</p></div>
+    </div>
+    <p class="note">A conversation saved by an older version of the app can do it too. What Claude is able to do is set when a conversation begins, so when the app opens a saved conversation after an update, it carries it over: everything that was said stays, and Claude gets the instructions and abilities the app has now.</p>
+  </div>
+</section>
+
+<section class="band" id="skills">
+  <div class="wrap">
+    <h2>What it can have made</h2>
+    <p class="lede">A skill is one small file in the app’s <code>skills</code> folder. It names a folder on this computer, when to use it, and what to tell Claude Code, which then does the work there in the background while you carry on.</p>
+    <div class="checks">
+      <div class="check"><b>1 skill</b><h3>Short video</h3><p>“Make a short video about why ice floats.” It works in its own folder and follows the <code>CLAUDE.md</code> that’s already there. One more skill is one more small file.</p></div>
+      <div class="check"><b>1 job</b><h3>Works at a time</h3><p>These jobs render video, and two at once would run the computer out of memory. A second one has to wait until the first has finished or is stopped.</p></div>
+      <div class="check"><b>Aloud</b><h3>It tells you when it’s ready</h3><p>When a job finishes, fails or needs your approval, the app says so in the page you’re using. The job’s card shows what it made, and a press on a file opens it.</p></div>
+      <div class="check"><b>Sign-in</b><h3>Claude Code’s own, not the app’s key</h3><p>A job runs on your Claude Code sign-in and its usage limits. Narration is recorded through the KiriTTS connection inside Claude Code, and spends KiriTTS credits. If that connection isn’t signed in, the job says so at once, and its card gets a Sign in button: you approve in your browser, and the job starts again. Settings has the same button at any time, under Skills, next to whether the connection is signed in.</p></div>
+    </div>
+    <p class="note">A skill you add or change works in a new conversation at once, and in the saved one after the page is reloaded. A job goes on when the page is closed and stops when the app itself is closed; it can be continued afterwards. To add a skill, copy that file under a new name and change it.</p>
+  </div>
+</section>
+
+<section class="band" id="wire">
+  <div class="wrap">
+    <h2>One WebSocket carries the conversation</h2>
+    <p class="lede">The page and the local server share a single <code>/ws</code> connection: JSON messages for control, binary frames for audio. Only a download goes around it: the Download button gets the file from the server with an ordinary request.</p>
+    <div class="wire">
+      <div style="--c:var(--you)">
+        <h3>Browser to server</h3>
+        <dl>
+          <dt><code>configure</code></dt><dd>Your keys and settings</dd>
+          <dt><code>listen</code></dt><dd>Microphone on or off</dd>
+          <dt>Binary frame</dt><dd>Microphone audio: 16 kHz, 16-bit mono, 100 ms per frame</dd>
+          <dt><code>ptt</code></dt><dd>Talk key down or up; a short tap is sent as a cancel</dd>
+          <dt><code>text</code></dt><dd>A typed message</dd>
+          <dt><code>interrupt</code></dt><dd>The Stop reply button or Esc</dd>
+          <dt><code>playback</code></dt><dd>A part of the reply started playing, or playback finished</dd>
+          <dt><code>reset</code></dt><dd>New chat</dd>
+          <dt><code>memory.get</code> <code>.notes</code> <code>.forget</code></dt><dd>Show, edit or delete what is remembered</dd>
+          <dt><code>job.answer</code> <code>.stop</code> <code>.open</code> <code>.dismiss</code> <code>.signin</code></dt><dd>Answer a job, stop it, open what it made, put its card away, or sign in to the service it was missing</dd>
+          <dt><code>services.get</code> <code>.stop</code> <code>service.signin</code> <code>.cancel</code></dt><dd>Settings, under Skills: ask whether the skills’ services are signed in inside Claude Code, and say when Settings is closed again; sign in to one, or close that sign-in</dd>
+        </dl>
+      </div>
+      <div style="--c:var(--ai)">
+        <h3>Server to browser</h3>
+        <dl>
+          <dt><code>configured</code> <code>state</code> <code>listening</code></dt><dd>Setup results and the orb’s state</dd>
+          <dt><code>wake</code></dt><dd>Awake, waiting for a wake phrase, or told to keep quiet until one; and when to chime</dd>
+          <dt><code>user.partial</code> <code>user.final</code> <code>user.ignored</code></dt><dd>What it heard, and what it chose not to answer</dd>
+          <dt><code>assistant.start</code> <code>.delta</code> <code>.tool</code> <code>.recap</code> <code>.end</code></dt><dd>The reply as it’s written, including web searches, running code, a changed voice or model, a new chat or a quiet you asked for, a job it started, and a recap. Also the app’s own news of a job</dd>
+          <dt><code>assistant.file</code></dt><dd>A file it made is on this computer: show its Download button under the reply</dd>
+          <dt><code>settings</code></dt><dd>The server changed a setting: the voice or model you asked for, or back from a model that couldn’t be used</dd>
+          <dt>Binary frame</dt><dd>Speech audio: a 12-byte header (turn, part, sample rate), then 16-bit mono samples</dd>
+          <dt><code>audio.end</code> <code>turn.end</code></dt><dd>No more audio is coming; the turn is over</dd>
+          <dt><code>duck</code> <code>interrupted</code></dt><dd>Lower the volume; stop playing now</dd>
+          <dt><code>notice</code> <code>error</code></dt><dd>Messages shown as pop-ups</dd>
+          <dt><code>reset</code></dt><dd>The chat was cleared, by the + button or because you asked for a new one</dd>
+          <dt><code>history</code> <code>memory</code> <code>detached</code></dt><dd>The saved conversation; the notes and its size; another window took it over</dd>
+          <dt><code>jobs</code> <code>job</code></dt><dd>The job cards: all of them when the page connects, then each one as it changes</dd>
+          <dt><code>services</code> <code>service.error</code></dt><dd>How each of the skills’ services stands inside Claude Code: signed in, not signed in, being checked, or waiting for your approval. And why a press on Sign in couldn’t be acted on</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="keys">
+  <div class="wrap">
+    <h2>Where your API keys go</h2>
+    <p class="lede">Only two keys are needed, KiriTTS and Anthropic, and they leave your computer only to reach those two services.</p>
+    <ol class="keys">
+      <li><h3>You paste them in Settings</h3><p>They stay in this tab only, or on this device if Remember keys on this device is ticked.</p></li>
+      <li><h3>The page hands them to your local server</h3><p>Inside the <code>configure</code> message. Keys in <code>.env</code> are used when none are pasted.</p></li>
+      <li><h3>The server keeps them in memory</h3><p>One copy per open tab, never written to disk or to its logs. The saved conversation holds no key.</p></li>
+      <li><h3>They’re sent only to KiriTTS and Anthropic</h3><p><code>api.kiritts.com</code>, as a Bearer header or, for listening, a token in the WebSocket address; and <code>api.anthropic.com</code>.</p></li>
+    </ol>
+    <p class="note">The server listens on 127.0.0.1 only, and accepts connections only from its own page. A job from a skill gets neither key: Claude Code works with its own sign-in.</p>
+  </div>
+</section>
+
+<footer class="band foot">
+  <div class="wrap"><p>Drawn from the project’s code in <code>server/</code> and <code>public/</code> on 17 December 2026. Run it with <code>npm run app</code>.</p></div>
+</footer>
+
+<script>
+{
+const NS = 'http://www.w3.org/2000/svg';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const r1 = (v) => Math.round(v * 10) / 10;
+const COL = { you: 'var(--you)', ai: 'var(--ai)', ctl: 'var(--ctl)', stop: 'var(--stop)' };
+const PHASE = { listen: ['Listening', 'you'], think: ['Thinking', 'ai'], speak: ['Speaking', 'ai'], ctl: ['Control', 'ctl'] };
+const GAP = 44, SPEED = 95;
+
+// [column, row, title (| marks the line break on narrow screens), file, extra class]
+const N = {
+  mic: [0, 0, 'Microphone', 'mic-worklet.js'],
+  screen: [0, 1, 'Chat|screen', 'app.js'],
+  spk: [0, 4, 'Speaker', 'audio.js'],
+  stt: [1, 0, 'Listening|bridge', 'kiri-stt.js'],
+  sess: [1, 1, 'Voice|session', 'session.js'],
+  conv: [1, 2, 'Conversation', 'claude.js'],
+  split: [1, 3, 'Sentence|splitter', 'chunker.js'],
+  pump: [1, 4, 'Speech|pump', 'kiri.js · wav.js'],
+  kstt: [2, 0, 'KiriTTS|listening', 'realtime WebSocket'],
+  job: [2, 1, 'Claude Code', 'on this computer', 'local'],
+  claude: [2, 2, 'Claude API', 'your chosen model'],
+  ktts: [2, 4, 'KiriTTS|speech', '/v1/audio/speech'],
+};
+
+// [from, to, kind (h across, v down/up, o routed), offset px, tag side]
+const E = {
+  m_s: ['mic', 'stt', 'h', 0, -1],
+  s_k: ['stt', 'kstt', 'h', -7, -1],
+  k_s: ['kstt', 'stt', 'h', 7, 1],
+  s_x: ['stt', 'sess', 'v', -9],
+  x_s: ['sess', 'stt', 'v', 9],
+  x_scr: ['sess', 'screen', 'h', -14, -1],
+  scr_x: ['screen', 'sess', 'h', -2, 1],
+  x_j: ['sess', 'job', 'h', -7, -1],
+  j_x: ['job', 'sess', 'h', 7, 1],
+  x_c: ['sess', 'conv', 'v', -9],
+  c_x: ['conv', 'sess', 'v', 9],
+  c_cl: ['conv', 'claude', 'h', -7, -1],
+  cl_c: ['claude', 'conv', 'h', 7, 1],
+  c_sp: ['conv', 'split', 'v', 0],
+  sp_p: ['split', 'pump', 'v', 0],
+  p_t: ['pump', 'ktts', 'h', -7, -1],
+  t_p: ['ktts', 'pump', 'h', 7, 1],
+  p_spk: ['pump', 'spk', 'h', -8, -1],
+  spk_x: ['spk', 'sess', 'o'],
+  x_spk: ['sess', 'spk', 'o'],
+};
+
+const SC = [
+  { id: 'wake', name: 'Wake phrase', steps: [
+    { p: 'listen', n: ['mic', 'kstt'], e: [['m_s', '16 kHz audio'], ['s_k', 'append']],
+      t: 'The microphone is on, but it stays quiet',
+      d: 'With Responds set to After a wake phrase (the default), your voice still streams to KiriTTS, because that’s what recognizes the phrase. The orb is grey and reads Say “Hey Kiri” to start.' },
+    { p: 'ctl', n: [['sess', 'stop']], e: [['k_s', 'final', 'you'], ['s_x', 'final', 'you'], ['x_scr', 'heard', 'you']],
+      t: 'Talk that isn’t meant for it goes nowhere',
+      d: 'A sentence that doesn’t begin with a wake phrase is shown under the orb for a few seconds, then dropped. It isn’t sent to Claude and isn’t saved.' },
+    { p: 'listen', n: ['sess'], e: [['k_s', 'final'], ['s_x', 'final']],
+      t: 'You say “Hey Kiri”',
+      d: 'The session looks for a wake phrase at the start of the sentence. Capitals and punctuation don’t count, “Hi Kiri” works too, and a longer phrase may be a letter or two off, since recognition rarely spells it the same way twice.' },
+    { p: 'ctl', n: ['screen', 'spk'], e: [['x_scr', 'wake'], ['x_spk', 'chime']],
+      t: 'A chime tells you it’s listening',
+      d: 'The phrase on its own wakes it without asking Claude anything. The orb lights up, and the browser plays a short two-note chime.' },
+    { p: 'think', n: ['conv', 'claude'], e: [['k_s', 'final'], ['s_x', 'final'], ['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'Now your question goes to Claude',
+      d: 'From here it’s a normal turn. You can also say it in one breath: “Hey Kiri, what’s the weather?” wakes it and is answered at once.' },
+    { p: 'listen', n: ['sess'], e: [],
+      t: 'It stays awake for 30 seconds after each reply',
+      d: 'Follow-up questions need no phrase. After 30 quiet seconds the orb goes grey and it waits for a phrase again. Typed messages and push-to-talk never need one.' },
+  ] },
+  { id: 'turn', name: 'A normal turn', steps: [
+    { p: 'listen', n: ['mic'], e: [['m_s', '16 kHz audio']],
+      t: 'You speak, and the browser streams your voice',
+      d: 'The microphone runs with echo cancellation and noise suppression. An audio worklet converts it to 16 kHz, 16-bit mono and sends a chunk every 100 ms over the page’s WebSocket.' },
+    { p: 'listen', n: ['stt', 'kstt'], e: [['s_k', 'append']],
+      t: 'The listening bridge relays it to KiriTTS',
+      d: 'One realtime connection per tab, opened with your languages (Khmer and English by default) and, as vocabulary hints, the assistant’s name and wake phrases. Each chunk goes out as input_audio_buffer.append.' },
+    { p: 'listen', n: ['screen'], e: [['k_s', 'partial'], ['s_x', 'partial'], ['x_scr', 'live caption']],
+      t: 'Words come back while you’re still talking',
+      d: 'KiriTTS streams partial transcripts, and the page shows them as a live caption.' },
+    { p: 'listen', n: ['kstt'], e: [['k_s', 'final']],
+      t: '700 ms of silence ends your turn',
+      d: 'KiriTTS’s voice activity detection decides you’ve finished and sends the final transcript. KIRITTS_VAD_SILENCE_MS changes the wait.' },
+    { p: 'listen', n: ['sess'], e: [['s_x', 'final']],
+      t: 'The session decides whether to answer',
+      d: 'It skips its own echo, short sounds while it’s talking and, while it waits for a wake phrase, anything that doesn’t begin with one (see What it ignores, below). Anything else starts a new turn.' },
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'Claude gets the conversation so far',
+      d: 'A streaming request to the model you chose (Claude Opus 5.5 by default). Claude thinks first, as hard as Settings says (deep by default). With it go a prompt written for speech, a one-hour cache, web search and any recap.' },
+    { p: 'think', n: ['screen'], e: [['cl_c', 'text stream'], ['c_x', 'reply text'], ['x_scr', 'reply text']],
+      t: 'The reply streams in and appears on screen',
+      d: 'Text arrives a few words at a time. Each piece goes to the chat and to the sentence splitter at once.' },
+    { p: 'speak', n: ['split'], e: [['c_sp', 'reply text']],
+      t: 'The text is cut into sentences it can say',
+      d: 'Markdown, links, code and emoji are removed. A piece ends at . ! ? or the Khmer ។, and a long first sentence may be cut at a comma once it passes 48 characters, so speech starts sooner.' },
+    { p: 'speak', n: ['pump', 'ktts'], e: [['sp_p', 'sentence'], ['p_t', 'TTS request']],
+      t: 'The first sentence is spoken while Claude keeps writing',
+      d: 'One /v1/audio/speech request at a time, in your chosen voice and speed. Sentences that arrive meanwhile are merged, up to 360 characters, into the next request.' },
+    { p: 'speak', n: ['spk'], e: [['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'Audio plays as it arrives',
+      d: 'The server unwraps the streamed WAV and forwards raw audio with a 12-byte header (turn, part, sample rate). The browser queues the parts back to back, so there are no gaps.' },
+    { p: 'ctl', n: ['sess'], e: [['spk_x', 'playback']],
+      t: 'The browser reports what you actually heard',
+      d: 'It says when each part starts playing and when playback ends. That closes the turn, and tells an interruption how much you heard.' },
+  ] },
+  { id: 'barge', name: 'You interrupt', steps: [
+    { p: 'speak', n: ['spk'], e: [['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'It’s halfway through a long answer',
+      d: 'In hands-free mode with Let me interrupt by talking over it switched on (the default), the microphone stays open while it talks.' },
+    { p: 'listen', n: ['mic', 'kstt'], e: [['m_s', 'your voice'], ['s_k', 'append'], ['k_s', 'speech start']],
+      t: 'You start talking over it',
+      d: 'Echo cancellation removes most of its voice from the microphone. KiriTTS reports that speech has started.' },
+    { p: 'ctl', n: ['sess', 'spk'], e: [['s_x', 'speech start'], ['x_spk', 'duck']],
+      t: 'Its voice drops to 30% while it listens',
+      d: 'If no real words follow within 3 seconds, the volume comes back up.' },
+    { p: 'listen', n: ['sess'], e: [['k_s', 'partial'], ['s_x', 'partial']],
+      t: 'Five letters of your own words cut it off',
+      d: 'A partial transcript of 5 or more letters that doesn’t match what it’s saying means it’s you. “OK” or “mm” doesn’t count.' },
+    { p: 'ctl', n: [['conv', 'stop'], ['pump', 'stop']], e: [['x_c', 'abort', 'stop'], ['c_cl', 'cancel', 'stop'], ['p_t', 'cancel', 'stop'], ['x_spk', 'stop', 'stop']],
+      t: 'Everything stops at once',
+      d: 'One abort signal cancels the Claude stream and the KiriTTS request, and the browser drops the audio it had queued.' },
+    { p: 'think', n: ['conv'], e: [],
+      t: 'Claude keeps only what you heard',
+      d: 'If it was still writing, the history keeps just the parts that played. Your next message starts with a note: the user interrupted and heard only up to “…”.' },
+    { p: 'think', n: ['claude'], e: [['k_s', 'final'], ['s_x', 'final'], ['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'Your words become the next turn',
+      d: 'With the note attached, Claude can pick up from where you cut in.' },
+  ] },
+  { id: 'echo', name: 'It hears itself', steps: [
+    { p: 'speak', n: ['spk'], e: [['p_spk', '48 kHz audio']],
+      t: 'It talks through your laptop speakers',
+      d: 'Some of its voice leaks back into the microphone, even with echo cancellation.' },
+    { p: 'listen', n: ['mic', 'kstt'], e: [['m_s', 'its voice', 'ai'], ['s_k', 'append', 'ai'], ['k_s', 'transcript', 'ai']],
+      t: 'KiriTTS transcribes the leak like any speech',
+      d: 'To speech recognition, it’s just another voice.' },
+    { p: 'ctl', n: ['sess'], e: [['s_x', 'transcript', 'ai']],
+      t: 'The session compares it with what it’s saying',
+      d: 'It measures how much of the heard text, by letter pairs, appears in what this reply has said or is about to say, and in the last 4 seconds of speech after a reply ends.' },
+    { p: 'ctl', n: [['sess', 'stop']], e: [],
+      t: '70% or more in common: dropped as echo',
+      d: 'No caption, no interruption, nothing sent to Claude, and it keeps talking. Headphones avoid the problem entirely.' },
+  ] },
+  { id: 'ptt', name: 'Push-to-talk', steps: [
+    { p: 'ctl', n: ['screen', 'sess'], e: [['scr_x', 'ptt down'], ['x_s', 'clear']],
+      t: 'Hold Space or the talk button',
+      d: 'Any reply that’s playing stops, and the KiriTTS buffer is cleared so the turn starts clean. Automatic end-of-turn detection is off in this mode.' },
+    { p: 'listen', n: ['mic'], e: [['m_s', '16 kHz audio'], ['s_k', 'append']],
+      t: 'Audio flows only while you hold it',
+      d: 'The server drops microphone chunks whenever the key is up.' },
+    { p: 'ctl', n: ['screen', 'sess'], e: [['scr_x', 'ptt up'], ['x_s', 'commit'], ['s_k', 'commit']],
+      t: 'Let go to send',
+      d: 'The page waits 180 ms so the last chunk arrives, then the server commits the buffer. A press shorter than 300 ms is discarded instead.' },
+    { p: 'listen', n: ['sess'], e: [['k_s', 'final'], ['s_x', 'final'], ['x_c', 'your words']],
+      t: 'The transcript comes back right away',
+      d: 'There’s no silence timer to wait for. From here, it’s a normal turn.' },
+  ] },
+  { id: 'search', name: 'Web search', steps: [
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'You ask about something current',
+      d: 'Web search is on by default. Claude decides when to use it, with at most 3 searches per request.' },
+    { p: 'speak', n: ['split', 'pump'], e: [['cl_c', 'Let me check'], ['c_sp', 'text'], ['sp_p', 'sentence'], ['p_t', 'TTS request']],
+      t: 'It says “Let me check.” first',
+      d: 'The system prompt asks for a short phrase before searching, so you aren’t left in silence. It’s spoken straight away.' },
+    { p: 'think', n: ['claude', 'screen'], e: [['cl_c', 'search query'], ['c_x', 'search query'], ['x_scr', 'search query']],
+      t: 'The search runs on Anthropic’s side',
+      d: 'Nothing extra runs on your computer. The chat shows what it’s searching for.' },
+    { p: 'speak', n: ['spk'], e: [['cl_c', 'answer'], ['c_sp', 'text'], ['sp_p', 'sentences'], ['p_t', 'TTS request'], ['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'The answer is spoken like any other reply',
+      d: 'A sentence or two, with no links or citations read aloud.' },
+  ] },
+  { id: 'file', name: 'Makes a file', steps: [
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'You ask for a file',
+      d: 'Say or type something like “Put that story in a Word file”. Word, Excel, PowerPoint, PDF and text files all work.' },
+    { p: 'speak', n: ['split', 'pump'], e: [['cl_c', 'One moment'], ['c_sp', 'text'], ['sp_p', 'sentence'], ['p_t', 'TTS request']],
+      t: 'It says “One moment.” first',
+      d: 'Making a file takes a few seconds. The system prompt asks for a short phrase first, so you aren’t left in silence.' },
+    { p: 'think', n: ['claude', 'screen'], e: [['cl_c', 'running code'], ['c_x', 'running code'], ['x_scr', 'working…']],
+      t: 'Claude writes the file on Anthropic’s side',
+      d: 'It runs a short program in a sandbox there that builds the file. Nothing extra runs on your computer. The chat shows Working on it… meanwhile.' },
+    { p: 'think', n: ['conv', 'claude'], e: [['cl_c', 'file id'], ['c_cl', 'fetch file']],
+      t: 'The server fetches the file',
+      d: 'Claude’s reply carries only the file’s id. The server asks Anthropic for the file itself and keeps it in data/files under its own name.' },
+    { p: 'ctl', n: ['sess', 'screen'], e: [['c_x', 'the file'], ['x_scr', 'file card']],
+      t: 'A Download button appears under the reply',
+      d: 'The card stays with the reply, also after a reload or a restart. Download saves the file from your own computer, and the app never opens it itself.' },
+    { p: 'speak', n: ['spk'], e: [['cl_c', 'answer'], ['c_sp', 'text'], ['sp_p', 'sentences'], ['p_t', 'TTS request'], ['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'It tells you the file is ready',
+      d: 'In one short sentence. What’s in the file isn’t read aloud.' },
+  ] },
+  { id: 'ask', name: 'Change voice or model', steps: [
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'You ask it to change its voice',
+      d: 'Say or type something like “Hey Kiri, change your voice to Bora”. Every conversation tells Claude what it can ask the app to do. For settings, that’s three things: look them up, change the voice, and switch the model.' },
+    { p: 'think', n: ['claude', 'sess'], e: [['cl_c', 'set_voice'], ['c_x', 'voice: Bora']],
+      t: 'Claude asks the app to do it',
+      d: 'Claude can’t change a setting itself. Its reply carries a request, set_voice, with the name it understood. The reply waits there until the app has answered.' },
+    { p: 'ctl', n: ['sess', 'ktts'], e: [['p_t', 'voices?'], ['t_p', 'voice list']],
+      t: 'The app checks the name with KiriTTS',
+      d: 'It asks for the voices in your account, the built-in ones and any you cloned, and looks for the name. If there’s no such voice, nothing changes: Claude gets the list instead, and tells you which voices there are.' },
+    { p: 'ctl', n: ['sess', 'screen', 'conv'], e: [['x_scr', 'settings'], ['x_c', 'done'], ['c_cl', 'result']],
+      t: 'The voice changes, and the page is told',
+      d: 'The reply shows a small line, Voice: Bora. Settings shows the new voice, and the browser keeps it, so it’s still Bora after a reload. Claude gets its answer: your voice is now Bora.' },
+    { p: 'speak', n: ['spk'], e: [['cl_c', 'answer'], ['c_sp', 'text'], ['sp_p', 'sentences'], ['p_t', 'voice: Bora'], ['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'The rest of the reply is already in the new voice',
+      d: 'What it said before the change was spoken in the old voice. Every sentence after it goes to KiriTTS with the new one.' },
+    { p: 'think', n: ['conv', 'claude'], e: [['cl_c', 'set_model'], ['c_cl', 'same history']],
+      t: 'Ask for another model the same way',
+      d: '“Switch to Sonnet”, or Opus, Haiku or Fable. The conversation goes to the new model exactly as it is, and that model writes the rest of the reply. In a long conversation, its first reply is slower and costs more.' },
+    { p: 'ctl', n: [['claude', 'stop'], 'conv'], e: [['cl_c', 'refused', 'stop'], ['c_cl', 'old model']],
+      t: 'A model that can’t be used changes nothing',
+      d: 'A switch counts only once the new model starts to answer. If your key can’t use it, or it’s overloaded, the conversation carries on with the model it had, and you’re told why.' },
+    { p: 'ctl', n: ['screen', 'sess'], e: [['scr_x', 'configure']],
+      t: 'Settings does the same by hand',
+      d: 'Voice and Claude model are also choices in Settings, and so is how hard Claude thinks before it answers. A conversation saved by an older version of the app gets these abilities when the app opens it.' },
+  ] },
+  { id: 'chat', name: 'New chat or quiet', steps: [
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'You ask for a new chat',
+      d: 'Say or type “Hey Kiri, start a new chat”, “new session” or “let’s start over”, in any language. Claude can ask the app for two things about the conversation itself: a new one, and to stop listening.' },
+    { p: 'speak', n: ['claude', 'sess', 'spk'], e: [['cl_c', 'tool call'], ['c_x', 'new chat'], ['c_sp', 'text'], ['sp_p', 'sentence'], ['p_t', 'TTS request'], ['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'Claude asks the app, and says so first',
+      d: 'Its reply carries a request, start_new_conversation. Nothing is cleared yet: the app notes it, and Claude confirms in one short sentence, so that you hear it.' },
+    { p: 'ctl', n: ['sess', 'screen', 'conv'], e: [['x_scr', 'reset'], ['x_c', 'cleared']],
+      t: 'When it has finished speaking, the chat is cleared',
+      d: 'The screen empties, and the next conversation starts with none of the old one, as with the + button. Cutting that sentence short doesn’t prevent it. With memory on, the notes about you are kept.' },
+    { p: 'think', n: ['conv', 'claude', 'sess'], e: [['x_c', 'your words'], ['c_cl', 'request'], ['cl_c', 'tool call'], ['c_x', 'stop listening']],
+      t: 'Tell it to stop answering the same way',
+      d: '“Stop answering me”, “stop listening”, “be quiet for now”. Claude’s request is stop_listening, and the session goes quiet at once. Claude confirms in one short sentence.' },
+    { p: 'ctl', n: ['sess', 'screen', 'spk'], e: [['x_scr', 'quiet'], ['x_spk', 'chime']],
+      t: 'The orb goes grey, in every way of listening',
+      d: 'Also with Responds set to Whenever I speak. After that sentence a soft falling chime plays, and the label reads Quiet until you say “Hey Kiri”. The microphone stays on, to hear the phrase.' },
+    { p: 'ctl', n: [['sess', 'stop']], e: [['k_s', 'final', 'you'], ['s_x', 'final', 'you'], ['x_scr', 'heard', 'you']],
+      t: 'Now nothing you say gets through',
+      d: 'What it hears is shown under the orb for a few seconds and dropped, and talking over it doesn’t interrupt it. What you type is still answered, and news of a job is still read out.' },
+    { p: 'listen', n: ['sess', 'screen', 'spk'], e: [['k_s', 'final'], ['s_x', 'final'], ['x_scr', 'wake'], ['x_spk', 'chime']],
+      t: '“Hey Kiri” calls it back',
+      d: 'A sentence that begins with a wake phrase ends the quiet, and it listens as it did before. So does pressing Stop listening and then Start, or changing Responds or Talk mode in Settings.' },
+  ] },
+  { id: 'skill', name: 'Short video', steps: [
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'You ask for a short video',
+      d: 'Say or type “Hey Kiri, make a short video about why ice floats”. The conversation tells Claude which skills are written down in the app’s skills folder, and when to use each.' },
+    { p: 'think', n: ['claude', 'sess'], e: [['cl_c', 'start_job'], ['c_x', 'short-video']],
+      t: 'Claude asks the app to start a job',
+      d: 'Claude can’t make a video itself. Its reply carries a request, start_job, with the skill and what you asked for. If something is missing, such as the question the video should answer, it asks you first.' },
+    { p: 'ctl', n: ['sess', 'job', 'conv'], e: [['x_j', 'start'], ['x_c', 'started'], ['c_cl', 'result']],
+      t: 'The app starts Claude Code in that skill’s folder',
+      d: 'With no terminal window, on your Claude Code sign-in. It’s told to follow the CLAUDE.md that’s already in that folder. The app’s API keys aren’t passed on, and only one job works at a time.' },
+    { p: 'speak', n: ['spk'], e: [['cl_c', 'answer'], ['c_sp', 'text'], ['sp_p', 'sentences'], ['p_t', 'TTS request'], ['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'It tells you the job has started',
+      d: 'Then the turn is over, and you can talk about anything else. The job keeps working in the background, for many minutes, and goes on if you close the page.' },
+    { p: 'ctl', n: ['job', 'sess', 'screen'], e: [['j_x', 'steps'], ['x_scr', 'job']],
+      t: 'A card shows what it’s doing',
+      d: 'Claude Code prints each step as it works: reading a file, writing one, running a program. The card above the conversation shows the latest step and how long it has been working. Stop is on the card.' },
+    { p: 'ctl', n: ['job', 'sess', 'screen'], e: [['j_x', 'result'], ['x_scr', 'job']],
+      t: 'The job ends with a short answer',
+      d: 'Done, needs your answer, or failed, with one sentence to say aloud and the files to show. The app lists only files that are inside the job’s folder.' },
+    { p: 'speak', n: ['sess', 'split', 'pump', 'spk'], e: [['x_scr', 'job update'], ['sp_p', 'sentence'], ['p_t', 'TTS request'], ['t_p', 'WAV stream'], ['p_spk', '48 kHz audio']],
+      t: 'The app reads the news out itself',
+      d: 'In the page you’re using, right away or after the reply that’s playing. No request goes to Claude for this. A page you haven’t used since opening it stays quiet and shows the card.' },
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'note + words'], ['c_cl', 'request']],
+      t: 'Claude learns of it with your next message',
+      d: 'A short note goes in front of what you say next: which job, how it ended, and whether you already heard it. So you can ask about it, or ask for a change, right away.' },
+    { p: 'ctl', n: ['screen', 'sess', 'job'], e: [['scr_x', 'job.answer'], ['x_j', 'your answer']],
+      t: 'If it waits for your approval',
+      d: 'The short video is made without questions, but a job can stop and ask when a skill wants your approval. Say “approved, continue” or what to change, or type it on the card. The same Claude Code session carries on with your answer.' },
+    { p: 'ctl', n: ['screen', 'sess'], e: [['scr_x', 'job.open']],
+      t: 'Open what it made',
+      d: 'Press a file on the card and the app opens it on this computer; a program or a script is only shown in its folder. The files stay where the skill puts them, and aren’t copied into the app.' },
+  ] },
+  { id: 'memory', name: 'Memory', steps: [
+    { p: 'think', n: ['sess', 'conv'], e: [['c_x', 'finished turn']],
+      t: 'Every finished turn is saved on your computer',
+      d: 'The conversation is written to data/conversation.json exactly as it’s sent to Claude, so a reload or a restart loses nothing. Your API keys are not stored in it.' },
+    { p: 'ctl', n: ['sess', 'screen'], e: [['x_scr', 'history']],
+      t: 'Open the app again and it’s all still there',
+      d: 'The session reads the file and shows the last 100 messages. Your next request continues the same conversation, with a short note if the date has changed since.' },
+    { p: 'think', n: ['conv', 'claude'], e: [['c_cl', 'request'], ['cl_c', 'recap']],
+      t: 'At 900,000 tokens, Claude writes a recap',
+      d: 'Claude can hold 1,000,000 tokens. Past the recap size you chose, the API has Claude replace the older part of the conversation with its own recap, and carries on from that. It isn’t read out.' },
+    { p: 'think', n: ['screen', 'sess', 'claude'], e: [['scr_x', 'reset', 'ctl'], ['c_cl', 'transcript'], ['cl_c', 'notes']],
+      t: 'Press + for a new conversation',
+      d: 'First, one separate request turns the old conversation into a few notes about you: your name, preferences, plans, and things you asked it to remember.' },
+    { p: 'think', n: ['conv', 'claude'], e: [['x_c', 'your words'], ['c_cl', 'request']],
+      t: 'Every new conversation starts with those notes',
+      d: 'They’re kept in data/notes.md and added to the system prompt. Read or correct them in Settings, under Memory. Forget everything deletes the notes, the saved conversation and the files it made.' },
+    { p: 'ctl', n: ['sess', 'screen'], e: [['x_scr', 'detached']],
+      t: 'One window at a time',
+      d: 'The window you used last holds the saved conversation. An older one says so and stops listening, and using it again brings the conversation back.' },
+  ] },
+];
+
+const stage = $('stage'), svgWrap = $('svgwrap'), svg = $('flow'), chips = $('chips'), dots = $('dots'), bar = $('bar');
+const st = { sc: 'wake', i: 0, play: !reduce };
+const cur = () => SC.find((s) => s.id === st.sc);
+let L = null, G = {}, pk = [], acc = 0, last = performance.now(), dur = 5000, lastW = 0;
+
+function layout(W) {
+  const narrow = W < 600;
+  const gap = narrow ? Math.max(26, W * 0.08) : Math.min(240, Math.max(96, W * 0.16));
+  const lp = Math.min(12, gap * 0.3); // lane padding around the nodes
+  const nw = Math.min(240, (W - 2 * gap - 2 * lp) / 3);
+  const x0 = (W - 3 * nw - 2 * gap) / 2;
+  const nh = narrow ? 46 : 54, head = narrow ? 36 : 44, pitch = narrow ? 70 : 82;
+  const H = head + 4 * pitch + nh + 14;
+  const pos = (id) => ({ x: x0 + N[id][0] * (nw + gap), y: head + N[id][1] * pitch, w: nw, h: nh });
+  return { W, H, narrow, gap, lp, nw, x0, pos };
+}
+
+function geo(id) {
+  const [a, b, k, o] = E[id];
+  const A = L.pos(a), B = L.pos(b);
+  if (k === 'h') {
+    const y = A.y + A.h / 2 + o, right = B.x > A.x;
+    return [[right ? A.x + A.w : A.x, y], [right ? B.x : B.x + B.w, y]];
+  }
+  if (k === 'v') {
+    const x = A.x + A.w / 2 + o, down = B.y > A.y;
+    return [[x, down ? A.y + A.h : A.y], [x, down ? B.y : B.y + B.h]];
+  }
+  // Speaker <-> session: routed through the empty part of the browser column, without crossings.
+  const S = L.pos('sess'), P = L.pos('spk');
+  const br = P.x + P.w, cx = P.x + P.w / 2, sy = S.y + S.h / 2;
+  const gO = br + L.gap * 0.36, gI = br + L.gap * 0.64;
+  return id === 'spk_x'
+    ? [[cx - 10, P.y], [cx - 10, P.y - 26], [gO, P.y - 26], [gO, sy + 10], [S.x, sy + 10]]
+    : [[S.x, sy + 22], [gI, sy + 22], [gI, P.y - 14], [cx + 10, P.y - 14], [cx + 10, P.y]];
+}
+
+function pathD(pts) {
+  const q = pts.map((p) => p.slice());
+  const [x2, y2] = q[q.length - 1], [x1, y1] = q[q.length - 2];
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  q[q.length - 1] = [x2 - ((x2 - x1) / len) * 6, y2 - ((y2 - y1) / len) * 6];
+  return 'M' + q.map((p) => r1(p[0]) + ' ' + r1(p[1])).join(' L');
+}
+
+function arrow(pts) {
+  const [x2, y2] = pts[pts.length - 1], [x1, y1] = pts[pts.length - 2];
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  const bx = x2 - 8 * Math.cos(a), by = y2 - 8 * Math.sin(a);
+  const px = -Math.sin(a) * 4.2, py = Math.cos(a) * 4.2;
+  return [[x2, y2], [bx + px, by + py], [bx - px, by - py]].map((p) => r1(p[0]) + ',' + r1(p[1])).join(' ');
+}
+
+function nodeSvg(id) {
+  const p = L.pos(id), [, , title, file, kind] = N[id];
+  const cx = r1(p.x + p.w / 2), cy = p.y + p.h / 2;
+  let text;
+  if (L.narrow) {
+    const lines = title.split('|');
+    text = lines.map((ln, k) => `<text x="${cx}" y="${r1(cy + 4.5 + (k - (lines.length - 1) / 2) * 15)}">${esc(ln)}</text>`).join('');
+  } else {
+    text = `<text x="${cx}" y="${r1(cy - 3)}">${esc(title.replace('|', ' '))}</text><text class="sub" x="${cx}" y="${r1(cy + 15)}">${esc(file)}</text>`;
+  }
+  return `<g class="node${kind ? ' ' + kind : ''}" id="n-${id}"><rect x="${r1(p.x)}" y="${r1(p.y)}" width="${r1(p.w)}" height="${p.h}" rx="10"/>${text}</g>`;
+}
+
+function draw() {
+  const W = Math.floor(svgWrap.clientWidth);
+  if (!W || W === lastW) return;
+  lastW = W;
+  L = layout(W);
+  const lp = L.lp;
+  const names = L.narrow ? ['Browser', 'Node server', 'Outside'] : ['Browser tab', 'Local Node server', 'Outside the app'];
+  const lanes = names.map((name, c) => {
+    const x = L.x0 + c * (L.nw + L.gap);
+    return `<g class="lane"><rect x="${r1(x - lp)}" y="0.5" width="${r1(L.nw + 2 * lp)}" height="${L.H - 1}" rx="14"/><text x="${r1(x + L.nw / 2)}" y="${L.narrow ? 22 : 27}">${name}</text></g>`;
+  }).join('');
+  G = {};
+  const edges = Object.keys(E).map((id) => {
+    const pts = (G[id] = geo(id));
+    return `<g class="edge" id="e-${id}"><path d="${pathD(pts)}"/><polygon points="${arrow(pts)}"/></g>`;
+  }).join('');
+  const nodes = Object.keys(N).map((id) => nodeSvg(id)).join('');
+  svg.setAttribute('viewBox', `0 0 ${W} ${L.H}`);
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', L.H);
+  svg.classList.toggle('narrow', L.narrow);
+  svg.innerHTML = `<g>${lanes}</g><g class="edges">${edges}</g><g>${nodes}</g><g class="pk"></g><g class="tags"></g>`;
+  paint(cur().steps[st.i]);
+}
+
+function tagSvg(id, text, color, boxes) {
+  const pts = G[id], [, , k, , side] = E[id];
+  const w = Math.round(text.length * 6.6 + 16), h = 20;
+  let x, y;
+  if (k === 'h') {
+    x = (pts[0][0] + pts[1][0]) / 2;
+    y = pts[0][1] + side * 13;
+  } else {
+    const [a, b] = k === 'v' ? [pts[0], pts[1]] : id === 'spk_x' ? [pts[2], pts[3]] : [pts[1], pts[2]];
+    x = (a[0] + b[0]) / 2;
+    y = (a[1] + b[1]) / 2;
+  }
+  for (let t = 0; t < 4 && boxes.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < h + 2); t++) y += h + 4;
+  boxes.push([x, y, w]);
+  return `<g class="tag" style="--c:${color}"><rect x="${r1(x - w / 2)}" y="${r1(y - h / 2)}" width="${w}" height="${h}" rx="10"/><text x="${r1(x)}" y="${r1(y + 4)}">${esc(text)}</text></g>`;
+}
+
+function paint(s) {
+  if (!L) return;
+  for (const el of svg.querySelectorAll('.on')) {
+    el.classList.remove('on');
+    el.style.removeProperty('--c');
+  }
+  const base = PHASE[s.p][1];
+  for (const item of s.n) {
+    const [id, ck] = Array.isArray(item) ? item : [item, base];
+    const el = svg.querySelector('#n-' + id);
+    if (!el) continue;
+    el.classList.add('on');
+    el.style.setProperty('--c', COL[ck]);
+  }
+  const pg = svg.querySelector('.pk'), boxes = [], tags = [];
+  pg.innerHTML = '';
+  pk = [];
+  for (const [id, tag, ck = base] of s.e) {
+    const el = svg.querySelector('#e-' + id);
+    if (!el) continue;
+    el.classList.add('on');
+    el.style.setProperty('--c', COL[ck]);
+    el.parentNode.append(el); // active edges on top
+    if (!L.narrow && tag) tags.push(tagSvg(id, tag, COL[ck], boxes));
+    if (reduce) continue;
+    const path = el.querySelector('path'), len = path.getTotalLength(), dts = [];
+    for (let k = 0; k <= Math.ceil(len / GAP); k++) {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('r', '3.2');
+      c.setAttribute('visibility', 'hidden');
+      c.style.fill = COL[ck];
+      pg.append(c);
+      dts.push(c);
+    }
+    pk.push({ path, len, dts });
+  }
+  svg.querySelector('.tags').innerHTML = tags.join('');
+}
+
+function movePackets(seconds) {
+  const off = (seconds * SPEED) % GAP;
+  for (const { path, len, dts } of pk) {
+    dts.forEach((c, k) => {
+      const d = off + k * GAP;
+      if (d > len - 2) {
+        c.setAttribute('visibility', 'hidden');
+        return;
+      }
+      const p = path.getPointAtLength(d);
+      c.setAttribute('cx', r1(p.x));
+      c.setAttribute('cy', r1(p.y));
+      c.setAttribute('visibility', 'visible');
+    });
+  }
+}
+
+function renderSteps() {
+  dots.innerHTML = cur().steps.map((x, k) => `<button type="button" data-k="${k}" aria-label="Step ${k + 1}: ${esc(x.t)}"></button>`).join('');
+}
+
+function show() {
+  const sc = cur(), s = sc.steps[st.i], [phase, pc] = PHASE[s.p];
+  stage.style.setProperty('--c', COL[pc]);
+  $('phase').textContent = phase;
+  $('count').textContent = `Step ${st.i + 1} of ${sc.steps.length}`;
+  $('stitle').textContent = s.t;
+  $('sdetail').textContent = s.d;
+  $('play').textContent = st.play ? 'Pause' : 'Play';
+  $('readout').setAttribute('aria-live', st.play ? 'off' : 'polite');
+  dur = Math.min(12000, 2400 + 40 * (s.t.length + s.d.length));
+  for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.id === sc.id));
+  [...dots.children].forEach((b, k) => (k === st.i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+  paint(s);
+}
+
+function go(i) {
+  const n = cur().steps.length;
+  st.i = ((i % n) + n) % n;
+  acc = 0;
+  show();
+}
+
+function frame(now) {
+  const dt = Math.min(100, now - last);
+  last = now;
+  if (st.play) {
+    acc += dt;
+    if (acc >= dur) go(st.i + 1);
+  }
+  if (!reduce) movePackets(now / 1000);
+  bar.style.transform = `scaleX(${Math.min(1, acc / dur)})`;
+  requestAnimationFrame(frame);
+}
+
+chips.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.id === st.sc) return;
+  st.sc = b.dataset.id;
+  renderSteps();
+  go(0);
+});
+dots.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  st.play = false;
+  go(Number(b.dataset.k));
+});
+$('prev').addEventListener('click', () => {
+  st.play = false;
+  go(st.i - 1);
+});
+$('next').addEventListener('click', () => {
+  st.play = false;
+  go(st.i + 1);
+});
+$('play').addEventListener('click', () => {
+  st.play = !st.play;
+  show();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  st.play = false;
+  go(st.i + (e.key === 'ArrowRight' ? 1 : -1));
+});
+
+function start(d) {
+  if (d && SC.some((s) => s.id === d.sc)) {
+    st.sc = d.sc;
+    st.i = Math.min(Math.max(0, d.i | 0), cur().steps.length - 1);
+    if (typeof d.play === 'boolean') st.play = d.play && !reduce;
+  }
+  chips.innerHTML = SC.map((s) => `<button type="button" data-id="${s.id}" aria-pressed="false">${esc(s.name)}</button>`).join('');
+  renderSteps();
+  show();
+  window.claude?.hot?.snapshot?.(() => ({ sc: st.sc, i: st.i, play: st.play }));
+  const sizer = new ResizeObserver(() => draw());
+  sizer.observe(svgWrap);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

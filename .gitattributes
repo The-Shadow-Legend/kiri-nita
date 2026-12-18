@@ -1,0 +1,3 @@
+# Text files keep LF line ends on every system, Windows included.
+* text=auto eol=lf
+*.png binary

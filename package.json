@@ -1,0 +1,21 @@
+{
+  "name": "s2s-voice-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Speech-to-speech voice assistant: KiriTTS for listening and speaking, Claude for thinking.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "app": "node server/index.js --open",
+    "dev": "node --watch server/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "ws": "^8.23.3"
+  }
+}

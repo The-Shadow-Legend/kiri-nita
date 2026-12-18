@@ -1,0 +1,7 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+# The saved conversation, the notes and the files it made (Settings → Memory)
+data/

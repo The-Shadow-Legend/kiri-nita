@@ -1,0 +1,11 @@
+{
+  "name": "Voice Assistant",
+  "short_name": "Assistant",
+  "description": "Talk to Claude with KiriTTS voices, in Khmer or English.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#05080f",
+  "theme_color": "#05080f",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
