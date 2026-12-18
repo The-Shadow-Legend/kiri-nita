@@ -20,7 +20,7 @@ your two API keys, and that is all it needs.
 > - Your API keys stay on that PC, in your browser or in a `.env` file. The local server uses them to call KiriTTS and Anthropic, and for nothing else.
 > - The conversation, the notes about you and the files it makes are saved in the app's `data` folder, on your own disk.
 > - There are no accounts and no sign-in. Whoever can reach the server talks with your keys, so don't put it on the internet or on a shared network.
-> - Built and tested on **Windows 11**, with Node.js 24, Chrome 159 and Edge 159. The code has the branches for macOS and Linux, but it has not been run there yet.
+> - Built and tested on **Windows 11**, with Node.js 24.24.0, Chrome 159 and Edge 159. The code has the branches for macOS and Linux, but it has not been run there yet.
 
 ## Contents
 
