@@ -1,7 +1,8 @@
-# Voice Assistant (KiriTTS + Claude)
+# kiri-nita
 
-A personal, Jarvis-style voice assistant that runs in your browser. You talk, it
-answers out loud, in Khmer or English.
+A voice assistant that runs on your own PC. You talk, it answers out loud, in
+Khmer or English. **KiriTTS** listens and speaks, **Claude** thinks. You add
+your two API keys, and that is all it needs.
 
 ```
  your voice ─► KiriTTS speech-to-text ─► Claude ─► KiriTTS text-to-speech ─► your speakers
@@ -9,6 +10,40 @@ answers out loud, in Khmer or English.
                                          can search  starts speaking before
                                          the web)    Claude has finished)
 ```
+
+![The app in the browser: an orb that shows what it is doing, the Start button, and the conversation](docs/screenshot.png)
+
+> [!IMPORTANT]
+> **Made for a local PC, and for one person.** This is not a website to put on a server.
+>
+> - The app is a small server on **your own computer**. It listens on `127.0.0.1` only, and you open `http://localhost:3000` in a browser on the same PC.
+> - Your API keys stay on that PC, in your browser or in a `.env` file. The local server uses them to call KiriTTS and Anthropic, and for nothing else.
+> - The conversation, the notes about you and the files it makes are saved in the app's `data` folder, on your own disk.
+> - There are no accounts and no sign-in. Whoever can reach the server talks with your keys, so don't put it on the internet or on a shared network.
+> - Built and tested on **Windows 11**, with Node.js 24, Chrome 159 and Edge 159. The code has the branches for macOS and Linux, but it has not been run there yet.
+
+## Contents
+
+- [What it can do](#what-it-can-do)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [WebMCP](#webmcp)
+- [Install](#install)
+- [Run](#run)
+- [Using it](#using-it)
+- [Wake phrases](#wake-phrases)
+- [Changing the voice or the model by asking](#changing-the-voice-or-the-model-by-asking)
+- [A new chat, or quiet, by asking](#a-new-chat-or-quiet-by-asking)
+- [Memory](#memory)
+- [Files](#files)
+- [Skills (short video)](#skills-short-video)
+- [Costs](#costs)
+- [Tuning](#tuning-optional-in-env)
+- [Troubleshooting](#troubleshooting)
+- [Security](#security)
+- [Tests](#tests)
+
+## What it can do
 
 - **Wake phrases**: it stays quiet until you say **“Hey Kiri”**, **“Kiri talk”** or
   **“Let's start”**. You can change the phrases, or turn them off.
@@ -31,29 +66,261 @@ answers out loud, in Khmer or English.
 - **Skills**: *“Hey Kiri, make a short video about why ice floats”*. Claude
   Code makes it on this computer in the background, and the assistant tells you
   when it is ready.
+- **WebMCP**: in a browser that has it, an AI agent in the browser can read the
+  voice and the model, and change them. See [WebMCP](#webmcp).
 - You can also type.
 
-## What you need
+## Architecture
 
-- **Node.js 20.12 or newer** (22 or newer recommended): https://nodejs.org
-- **Chrome or Edge** (for the microphone's echo cancellation)
-- Two API keys:
-  - **KiriTTS**: https://kiritts.com/dashboard/api (listening and speaking)
-  - **Anthropic**: https://platform.claude.com/settings/keys (Claude)
+Three things run on your PC: the page in your browser, a small Node.js server,
+and (only for skills) Claude Code. Two services are on the internet: KiriTTS
+and the Claude API.
 
-## Start
+```mermaid
+flowchart LR
+  subgraph pc["Your PC"]
+    subgraph page["Browser page (public/)"]
+      mic["Microphone"]
+      out["Speaker and screen"]
+      wm["WebMCP tools"]
+    end
+    subgraph srv["Local server (server/) on 127.0.0.1:3000"]
+      sess["Voice session<br/>turns, wake phrases, echo"]
+      conv["Claude conversation<br/>tools, memory, recap"]
+      chunk["Sentence chunker"]
+      jobs["Job manager"]
+    end
+    data[("data/ folder<br/>JSON files")]
+    cc["Claude Code<br/>in a skill's folder"]
+  end
+  subgraph net["Internet"]
+    stt["KiriTTS<br/>speech-to-text"]
+    tts["KiriTTS<br/>text-to-speech"]
+    claude["Claude API"]
+    kmcp["KiriTTS MCP server"]
+  end
 
-```bash
-npm install
-npm run app        # starts the server and opens http://localhost:3000
+  mic -->|"audio"| sess
+  sess -->|"audio"| stt
+  stt -->|"text"| sess
+  sess -->|"what you said"| conv
+  conv -->|"the conversation"| claude
+  claude -->|"the reply, streamed"| conv
+  conv -->|"reply text"| chunk
+  chunk -->|"one sentence at a time"| tts
+  tts -->|"audio"| sess
+  sess -->|"audio, text, state"| out
+  wm -.->|"voice or model"| sess
+  conv -->|"saved every turn"| data
+  conv -->|"start a job"| jobs
+  jobs -->|"starts"| cc
+  cc -.->|"narration"| kmcp
 ```
 
-(`npm start` does the same without opening the browser.)
+The page and the server talk over **one WebSocket** (`/ws`): microphone audio
+goes up, speech and events come down. The server sits in the middle so that the
+keys stay on your PC, one conversation lasts across reloads, and one place
+decides when to listen, answer or stop.
 
-Then paste your two keys in **Settings → API keys**, press **Start**, allow the
-microphone, and say **“Hey Kiri”**.
+### One spoken turn
 
-Prefer a file? Copy `.env.example` to `.env` and put the keys there instead:
+```mermaid
+sequenceDiagram
+  actor You
+  participant Page as Browser page
+  participant Server as Local server
+  participant STT as KiriTTS speech to text
+  participant Claude as Claude API
+  participant TTS as KiriTTS text to speech
+
+  You->>Page: You speak
+  Page->>Server: Microphone audio, 16 kHz PCM
+  Server->>STT: Audio
+  STT-->>Server: Live text, then the finished sentence
+  Note over Server: Wake phrase heard? Its own echo? Talked over?
+  Server->>Claude: The conversation and your sentence
+  loop As the reply streams in
+    Claude-->>Server: The next piece of text
+    Server->>TTS: Each sentence, as soon as it is complete
+    TTS-->>Server: Audio of that sentence
+    Server-->>Page: Audio and text
+    Page-->>You: It speaks
+  end
+  Note over Server: The turn is saved in data/conversation.json
+```
+
+1. The page records the microphone with an `AudioWorklet`, turns it into 16 kHz
+   16-bit PCM, and sends it to the local server in 100 ms pieces.
+2. The server passes the audio to KiriTTS's realtime speech-to-text. KiriTTS
+   notices when you start and stop speaking, and returns the text.
+3. The voice session decides what the text is: a wake phrase, the assistant
+   hearing its own voice (dropped), you talking over it (the reply stops), or
+   something to answer.
+4. Claude gets the conversation and writes the reply as a stream. On the way it
+   can think, search the web, run code to make a file, or call one of the app's
+   tools (change the voice, switch the model, start a job, and so on).
+5. The sentence chunker cuts the stream into sentences, English and Khmer. Each
+   sentence goes to KiriTTS text-to-speech as soon as it is complete, so the
+   assistant starts speaking before Claude has finished writing.
+6. The audio streams back through the server to the page, which plays it
+   without gaps and shows the text.
+7. The turn is saved, so the conversation carries on after a reload or a
+   restart.
+
+### Where things are
+
+| File | Role |
+| --- | --- |
+| `server/index.js` | Web server, `/api/*` endpoints, WebSocket at `/ws` |
+| `server/session.js` | One voice session per tab: turn taking, interruptions, echo, push-to-talk, wake phrases, saving, carrying out a change of voice or model, a new chat or a quiet you asked for, starting jobs and reading their news out |
+| `server/kiri-stt.js` | KiriTTS realtime speech-to-text (WebSocket, server-side voice activity detection) |
+| `server/kiri.js` | KiriTTS speech (streamed WAV), voices, errors and retries |
+| `server/claude.js` | Claude conversation: streaming, web search, files, the actions Claude can ask the app for (look up settings, change voice, switch model; start a new conversation, stop listening; start, look up, answer and stop a job), moving to another model, refusal fallback, history, recap, save and continue |
+| `server/skills.js` | Reads the skill files in `skills` |
+| `server/jobs.js` | Background jobs: starts Claude Code in a skill's folder, follows what it prints, continues it with your answer, stops it, remembers jobs in `data/jobs.json`. Also asks Claude Code whether a skill's service is signed in, and runs its sign-in, from a job's card or from Settings |
+| `server/wake.js` | Finds a wake phrase at the start of what was said, allowing for recognition mistakes |
+| `server/memory.js` | The conversation and notes in `data`: reads, writes, and which tab holds the conversation |
+| `server/files.js` | The files it made: fetched once, kept in `data/files`, handed out as downloads |
+| `server/notes.js` | Asks Claude for notes about you when a conversation ends |
+| `server/chunker.js` | Splits Claude's text into sentences (English and Khmer) to speak early |
+| `server/speakable.js`, `server/echo-guard.js` | Cleans text for speech; detects the assistant hearing itself |
+| `server/wav.js` | Reads KiriTTS's streamed WAV as it arrives |
+| `server/config.js`, `server/build.js` | Settings from `.env`; notices when the app's files changed while it was running |
+| `skills/` | One small file per skill: where to work, when to use it, what to tell Claude Code |
+| `public/app.js`, `public/index.html`, `public/styles.css` | The page: the conversation, Settings, job cards |
+| `public/audio.js`, `public/mic-worklet.js` | Microphone capture and gapless playback |
+| `public/webmcp.js` | The [WebMCP](#webmcp) tools |
+| `test/`, `test-support/` | The tests, and a stand-in for Claude Code |
+| `docs/flow.html` | A step-by-step picture of all this. Clone the repo and open it in a browser |
+
+## Tech stack
+
+| Part | What is used |
+| --- | --- |
+| Language and runtime | JavaScript (ES modules) on **Node.js** 20.12 or newer. No TypeScript, no bundler, no build step |
+| Local server | Node's own `http` module, and [`ws`](https://github.com/websockets/ws) for the WebSocket. No web framework |
+| Page | Plain HTML, CSS and JavaScript modules. No framework |
+| Audio in the browser | Web Audio API: an `AudioWorklet` for the microphone (16 kHz PCM), scheduled buffers for gapless playback; the browser's own echo cancellation |
+| Speech-to-text | **KiriTTS** realtime API over WebSocket (`/v1/realtime`), with its voice activity detection |
+| Text-to-speech | **KiriTTS** speech API (`/v1/audio/speech`), streamed as WAV and played as it arrives |
+| LLM | **Claude** through the official [`@anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-typescript): streaming Messages API, adaptive thinking, prompt caching, server-side compaction (the recap), refusal fallback |
+| Claude's server tools | Web search, and code execution with the Files API (for the Word, Excel and other files it makes) |
+| Spoken commands | **Claude tool use**: nine tools the local server carries out, such as `set_voice`, `set_model`, `start_new_conversation`, `stop_listening`, `start_job` |
+| Browser agents | **WebMCP** (`document.modelContext`): three tools the page registers. See [WebMCP](#webmcp) |
+| Skills | **Claude Code** started without a terminal (`claude -p`, JSON output), one job at a time |
+| MCP | The **KiriTTS MCP server**, connected inside Claude Code, records a video's narration. Its sign-in is Claude Code's own (`claude mcp login`) |
+| Storage | JSON and Markdown files in `data/`. No database |
+| Tests | Node's built-in test runner (`node --test`), with stand-ins for KiriTTS, Claude and Claude Code |
+
+The whole app has **two npm dependencies**: `@anthropic-ai/sdk` and `ws`.
+
+## WebMCP
+
+[WebMCP](https://developer.chrome.com/docs/ai/webmcp) is a browser API still in
+the making. A page registers *tools* with the browser
+(`document.modelContext.registerTool`), and an AI agent that works inside the
+browser can call them, instead of clicking its way through the page.
+
+This page registers three (`public/webmcp.js`):
+
+| Tool | What it does |
+| --- | --- |
+| `get_assistant_settings` | Reads the voice and the Claude model in use, and lists the voices and models to choose from. It changes nothing |
+| `set_assistant_voice` | Changes the voice, as **Settings → Voice** does |
+| `set_assistant_model` | Switches the Claude model, as **Settings → Claude model** does |
+
+So the same two settings can be changed in three ways:
+
+| Who | How it reaches the app |
+| --- | --- |
+| You, in Settings | The page tells the local server |
+| You, out loud: *“Hey Kiri, change your voice to Bora”* | **Claude tool use**: Claude calls `set_voice`, the local server carries it out and tells the page |
+| An AI agent in your browser | **WebMCP**: the agent calls `set_assistant_voice` on the page, which tells the local server |
+
+The spoken commands do not need WebMCP and do not use it: there the assistant
+is Claude behind the local server, not an agent built into the browser.
+
+**Switching it on.** WebMCP is experimental. In December 2026, Chrome has it as
+an origin trial, and behind a flag for trying it on your own PC:
+
+1. Open `chrome://flags/#enable-webmcp-testing` (in Edge:
+   `edge://flags/#enable-webmcp-testing`), choose **Enabled**, and restart the
+   browser.
+2. Open the app. At the end of **Settings → Assistant** it now says *Browser
+   agents (WebMCP): on*. Without the flag it says *off*, and the app works as
+   before.
+3. To call a tool by hand, open the browser's console on the page:
+
+   ```js
+   const tools = await document.modelContext.getTools();
+   const setVoice = tools.find((tool) => tool.name === 'set_assistant_voice');
+   await document.modelContext.executeTool(setVoice, { voice: 'Bora' });
+   // "The voice is now Bora. The assistant speaks with it from now on."
+   ```
+
+   Chrome's DevTools also list a page's tools, under **Application → WebMCP**.
+
+Good to know:
+
+- **Only these three.** No tool sends the assistant a message, starts a job,
+  reads the conversation or the notes, or comes near the API keys.
+- **You see it.** When an agent changes the voice or the model, a notice on the
+  page says so, and Settings shows the new choice.
+- **A wrong name changes nothing.** The answer then lists the voices or models
+  there are, so the agent can try again.
+- **Tried with** Chrome 159 and Edge 159 on Windows, with the flag on: the
+  browser lists the three tools and runs them. They were called through the
+  browser's own `executeTool`, not yet by an AI agent.
+- The API still changes from one Chrome version to the next. This code follows
+  [Chrome's documentation](https://developer.chrome.com/docs/ai/webmcp) of
+  December 2026.
+
+## Install
+
+You need:
+
+- A PC. It is built and tested on Windows 11.
+- **Node.js 20.12 or newer** (22 or newer recommended): https://nodejs.org
+- **Git**, to get the code: https://git-scm.com
+- **Chrome or Edge** (for the microphone's echo cancellation)
+- A microphone and speakers. Headphones are best: with them it cannot hear
+  itself.
+- Two API keys. Both services are paid, see [Costs](#costs):
+  - **KiriTTS**: https://kiritts.com/dashboard/api (listening and speaking)
+  - **Anthropic**: https://platform.claude.com/settings/keys (Claude)
+- Only for [skills](#skills-short-video): Claude Code, installed and signed in.
+
+Then, in a terminal:
+
+```bash
+git clone https://github.com/The-Shadow-Legend/kiri-nita.git
+cd kiri-nita
+npm install
+```
+
+## Run
+
+```bash
+npm run app        # starts the local server and opens http://localhost:3000
+```
+
+1. Paste your two keys in **Settings → API keys**. The first time, Settings
+   opens by itself. **Test keys** tells you whether they work.
+2. Press **Start** and allow the microphone.
+3. Say **“Hey Kiri”**, and talk.
+
+To stop the app, press **Ctrl+C** in the terminal window. The page only works
+while that window is open.
+
+| Command | What it does |
+| --- | --- |
+| `npm run app` | Starts the server and opens the page in your browser |
+| `npm start` | Starts the server only. Open `http://localhost:3000` yourself |
+| `npm run dev` | Like `npm start`, and restarts when a file of the server changes |
+| `npm test` | Runs the [tests](#tests) |
+
+Prefer a file to pasting keys? Copy `.env.example` to `.env` and put the keys
+there instead:
 
 ```
 KIRITTS_API_KEY=...
@@ -62,12 +329,14 @@ ANTHROPIC_API_KEY=...
 
 Keys pasted in the app are kept in that browser only (for the session, or on the
 device if you tick *Remember keys*). Keys in the app override keys in `.env`.
+The `.env` file and the `data` folder are in `.gitignore`, so they are not
+committed.
 
-**After an update of the app**, close it (Ctrl+C in its window), start it again,
-and reload the page (F5). A copy that is still running keeps the old code, and a
-page that is still open keeps the old page; the chat tells you when either one
-is still the old version. Your saved conversation carries on with whatever is
-new (see [Memory](#memory)).
+**After an update of the app** (`git pull`, then `npm install`), close it
+(Ctrl+C in its window), start it again, and reload the page (F5). A copy that
+is still running keeps the old code, and a page that is still open keeps the
+old page; the chat tells you when either one is still the old version. Your
+saved conversation carries on with whatever is new (see [Memory](#memory)).
 
 **Use it like an app**: in Edge, `⋯ → Apps → Install this site as an app`; in
 Chrome, `⋮ → Cast, save, and share → Install page as app`. It then opens in its
@@ -300,6 +569,12 @@ ask for it. One is written down in the `skills` folder:
 | You say | Skill | Where the work is done |
 | --- | --- | --- |
 | *“Make a short video about why ice floats”* | Short science video | `..\market\stickvideo` |
+
+The skill that comes with this repository is an example from the author's own
+PC: its folder, `..\market\stickvideo`, is **not part of the repository**. On
+your PC the skill is left out until its file points at a folder of yours whose
+`CLAUDE.md` says how the work is done (see
+[Writing a skill down](#writing-a-skill-down)).
 
 What happens:
 
@@ -628,6 +903,10 @@ certificate store, which fixes this in most cases. If it still happens, exclude
 
 **Port 3000 is in use.** Set `ASSISTANT_PORT=3001` in `.env`.
 
+**Settings says *Browser agents (WebMCP): off*.** That is the usual case:
+browsers have WebMCP switched off, and nothing else in the app depends on it.
+To switch it on, see [WebMCP](#webmcp).
+
 ## Security
 
 - The server listens on `127.0.0.1` only, so other devices can't reach it.
@@ -660,30 +939,17 @@ certificate store, which fixes this in most cases. If it still happens, exclude
 - The page can open a job's files only through the app, which opens only files
   inside that job's folder, and only ordinary documents, pictures, audio and
   video. Anything else is shown in its folder instead of being opened.
+- **WebMCP offers three tools and no more**: reading the voice and the model,
+  and changing either one. A browser takes them only if WebMCP is switched on
+  in it. No tool sends a message, starts a job, or reads the conversation, the
+  notes or the keys, and a name an agent gives is checked against the voices
+  and models there are (see [WebMCP](#webmcp)).
 
-## How it works
-
-| File | Role |
-| --- | --- |
-| `server/index.js` | Web server, `/api/*` endpoints, WebSocket at `/ws` |
-| `server/session.js` | One voice session per tab: turn taking, interruptions, echo, push-to-talk, wake phrases, saving, carrying out a change of voice or model, a new chat or a quiet you asked for, starting jobs and reading their news out |
-| `server/kiri-stt.js` | KiriTTS realtime speech-to-text (WebSocket, server-side voice activity detection) |
-| `server/kiri.js` | KiriTTS speech (streamed WAV), voices, errors and retries |
-| `server/claude.js` | Claude conversation: streaming, web search, files, the actions Claude can ask the app for (look up settings, change voice, switch model; start a new conversation, stop listening; start, look up, answer and stop a job), moving to another model, refusal fallback, history, recap, save and continue |
-| `server/skills.js` | Reads the skill files in `skills` |
-| `server/jobs.js` | Background jobs: starts Claude Code in a skill's folder, follows what it prints, continues it with your answer, stops it, remembers jobs in `data/jobs.json`. Also asks Claude Code whether a skill's service is signed in, and runs its sign-in, from a job's card or from Settings |
-| `server/wake.js` | Finds a wake phrase at the start of what was said, allowing for recognition mistakes |
-| `server/memory.js` | The conversation and notes in `data`: reads, writes, and which tab holds the conversation |
-| `server/files.js` | The files it made: fetched once, kept in `data/files`, handed out as downloads |
-| `server/notes.js` | Asks Claude for notes about you when a conversation ends |
-| `server/chunker.js` | Splits Claude's text into sentences (English and Khmer) to speak early |
-| `server/speakable.js`, `server/echo-guard.js` | Cleans text for speech; detects the assistant hearing itself |
-| `skills/` | One small file per skill: where to work, when to use it, what to tell Claude Code |
-| `public/` | The web app: microphone capture, gapless playback, UI |
-| `docs/flow.html` | A step-by-step picture of all this. Open it in a browser |
-
-Run the tests (offline; they use mock KiriTTS and Claude servers, no credits):
+## Tests
 
 ```bash
 npm test
 ```
+
+About 200 tests, all offline. They run the real server against stand-ins for
+KiriTTS, Claude and Claude Code, so they need no keys and spend no credits.

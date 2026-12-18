@@ -3,6 +3,7 @@
 // handles the microphone, the speaker, and the screen.
 
 import { MicCapture, StreamPlayer } from './audio.js';
+import { offerWebMcpTools } from './webmcp.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -63,6 +64,7 @@ const ui = {
   webSearch: $('web-search'),
   model: $('model'),
   effort: $('effort'),
+  webmcpStatus: $('webmcp-status'),
   personaCount: $('persona-count'),
   skillsSettings: $('skills-settings'),
   services: $('services'),
@@ -1339,6 +1341,41 @@ function setKey(kind, value) {
   }, 700);
 }
 
+/**
+ * WebMCP: an AI agent that works in the browser may read the voice and the
+ * model, and change them, as Settings does (see webmcp.js). A browser takes
+ * the tools only if it has WebMCP, and Settings says which it is.
+ */
+async function offerToBrowserAgents() {
+  const chosenByAgent = (patch, said) => {
+    update(patch);
+    flushSettings();
+    toast(said);
+  };
+  const offered = await offerWebMcpTools({
+    state: () => ({
+      assistantName: app.settings.assistantName,
+      voice: app.settings.voice,
+      voices: [...ui.voice.options].map((option) => ({ name: option.textContent, value: option.value })),
+      model: app.settings.model || app.server.model,
+      models: app.models,
+    }),
+    setVoice: (voice) => {
+      ui.voice.value = voice;
+      chosenByAgent({ voice }, `A browser agent changed the voice to ${ui.voice.selectedOptions[0]?.textContent || voice}.`);
+    },
+    setModel: (model) => {
+      chosenByAgent({ model }, `A browser agent switched the model to ${app.models.find((m) => m.id === model)?.label ?? model}.`);
+      showModel();
+    },
+  }).catch((err) => ({ available: true, tools: [], error: String(err?.message ?? err) }));
+  ui.webmcpStatus.textContent = !offered.available
+    ? 'Browser agents (WebMCP): off. This browser has no WebMCP, or it is not switched on.'
+    : offered.error
+      ? `Browser agents (WebMCP): the browser did not take the tools (${offered.error}).`
+      : 'Browser agents (WebMCP): on. An AI agent in this browser can read the voice and the model here, and change them.';
+}
+
 /** Wake phrases as the server accepts them: at least 3 letters each, no repeats, up to 10. */
 function parsePhrases(text) {
   const seen = new Set();
@@ -1672,6 +1709,7 @@ async function init() {
   connect();
   loadVoices();
   refreshMicList();
+  offerToBrowserAgents();
   requestAnimationFrame(animateOrb);
 
   if ((!hasKey('kiri') || !hasKey('claude')) && !localStorage.getItem(STORE.welcomed)) {
